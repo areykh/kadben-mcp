@@ -23,8 +23,7 @@ within the tool's `maxMB` (else `KADBEN_MAX_MB`, default 1024), field ids and
 select/radio values exist, button ids exist.
 
 ## Setup
-Needs Node >= 20 and Google Chrome (`KADBEN_CHROME` to override). No runtime
-dependencies: the JSON-RPC layer is hand-written; the official SDK
+Node >= 20, Google Chrome (`KADBEN_CHROME` to override). No runtime deps: the JSON-RPC layer is hand-written; the official SDK
 (`@modelcontextprotocol/sdk` 1.32.3) is a dev dependency used by the tests.
 
     export TMPDIR=~/.cache/kadben-tmp   # /tmp is small on this laptop
