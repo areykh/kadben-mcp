@@ -1,6 +1,6 @@
 // Every tool once with its own "Try a sample" button through MCP: which
 // tools give a result (file or text) through the generic runner.
-// Run: node test/sweep.mjs > sweep.tsv   (about 20 min)
+// Run: node test/sweep.mjs [id,id,...] > sweep.tsv   (all tools: about 25 min)
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -16,7 +16,8 @@ const call = async (name, args) => {
   const r = await client.callTool({ name, arguments: args }, undefined, { timeout: 600000 });
   return { isError: !!r.isError, text: r.content[0].text };
 };
-const tools = JSON.parse((await call('list_tools', {})).text);
+const only = process.argv[2]?.split(',');
+const tools = JSON.parse((await call('list_tools', {})).text).filter((t) => !only || only.includes(t.id));
 console.log(['id', 'input', 'sample', 'outcome', 'files', 'text_chars', 'seconds', 'note'].join('\t'));
 for (const t of tools) {
   const t0 = Date.now();

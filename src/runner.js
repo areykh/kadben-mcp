@@ -108,7 +108,9 @@ export class Runner {
       if (valueFields.length) await page.evaluate(call(setFields, valueFields));
       for (const [inputId, list] of fileFields) await page.setFiles('#' + cssId(inputId), list);
       if (actions.length) await this.settle(page, fileFields.length > 0);
-      for (const a of actions) {
+      for (const [i, a] of actions.entries()) {
+        // A later button often needs what the earlier one loaded (sample, then a preset).
+        if (i > 0) await this.quiet(page);
         if (!(await page.evaluate(call(clickButton, a)))) throw new ToolError(`button ${a} is disabled`);
       }
       await this.settle(page, fileFields.length > 0 || actions.length > 0);
@@ -145,6 +147,18 @@ export class Runner {
       if (s.result || s.error) return;
       if (!needResult && !pressed && Date.now() - started > 1500) return;
       if (quiet > 5000) return;
+    }
+  }
+
+  // Waits until the page is idle for 700 ms, without pressing anything.
+  async quiet(page) {
+    let last = -1;
+    let quietSince = Date.now();
+    for (;;) {
+      await sleep(150);
+      const s = await page.evaluate(call(pageState));
+      if (s.mutations !== last) { last = s.mutations; quietSince = Date.now(); }
+      if (!s.busy && Date.now() - quietSince >= 700) return;
     }
   }
 

@@ -12,7 +12,8 @@ all non-loopback traffic, DNS mapped to nothing, no WebRTC UDP).
   options, default, min/max, visible), file inputs (accept, multiple), buttons.
 - `run_tool(id, files?, fields?, actions?, out_dir?, timeout_s?)`: sets fields in
   order, gives `files` to the first file input (another file input: its id in
-  `fields` with a list of paths), clicks `actions` buttons, presses a `...-go`
+  `fields` with a list of paths), clicks `actions` buttons (idle between them,
+  e.g. `["k-sample","vf-half"]`), presses a `...-go`
   button once, waits until the page is done, saves its downloads to `out_dir`
   (default `~/kadben-mcp-out/<timestamp>`). Returns result/status texts, errors
   the page shows, saved files. Default timeout 120 s.
@@ -28,10 +29,13 @@ dependencies: the JSON-RPC layer is hand-written; the official SDK
 
     export TMPDIR=~/.cache/kadben-tmp   # /tmp is small on this laptop
     KADBEN_DOCS=/path/to/site/docs node server.js   # default ~/research/business-100/ideas/tool-site-converters/docs
-
-The tool list comes from `<docs>/../src/site.json` and `src/i18n/en/tools/*.json`.
+Tool list: `<docs>/../src/site.json` and `src/i18n/en/tools/*.json`.
 
 ## Tests
 - `node test/e2e.mjs`: MCP client over stdio; real files; outputs checked by
   magic bytes, pdfinfo, ffprobe, JSON parse, QR read back; error cases; network block.
-- `node test/sweep.mjs > sweep.tsv`: every tool with its own sample input.
+- `node test/sweep.mjs [ids] > sweep.tsv`: every tool with its own sample input.
+Limits (sweep 22.12, 257 tools): tools without an English page are refused;
+live-input tools (mic, camera, GPS, keyboard, screen) and the currency converter
+(needs network) give no useful result; some video tools need AAC encoding, which
+this headless Chrome lacks.

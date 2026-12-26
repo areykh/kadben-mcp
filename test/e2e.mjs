@@ -87,6 +87,12 @@ const cases = [
     check(p.streams[0].codec_name === 'mp3' && Math.abs(p.format.duration - 1) < 0.1, JSON.stringify(p));
     return `1 s WAV → ${f.bytes} B, ffprobe: mp3 ${Number(p.format.duration).toFixed(2)} s`;
   }],
+  ['crop-video (sample, then a preset)', async () => {
+    const f = one(await run({ id: 'crop-video', actions: ['k-sample', 'vf-half'], out_dir: out('crop') }));
+    const v = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=codec_name,width', '-of', 'json', f.path], { encoding: 'utf8' })).streams[0];
+    check(v.codec_name === 'h264' && v.width > 0, JSON.stringify(v));
+    return `MP4 ${f.bytes} B, h264 ${v.width} px wide`;
+  }],
   ['bmi-calculator 180 cm 81 kg', async () => {
     const r = await run({ id: 'bmi-calculator', fields: { 'bmi-cm': 180, 'bmi-kg': 81 }, out_dir: out('bmi') });
     check(/\b25(\.0)?\b/.test(allText(r)), allText(r));
