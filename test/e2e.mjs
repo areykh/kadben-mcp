@@ -12,6 +12,7 @@ import { Browser } from '../src/browser.js';
 import { fixturesIn } from './fixtures.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const DOCS = process.env.KADBEN_DOCS || join(ROOT, '../tool-site-converters/docs');
 const work = mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'kadben-e2e-'));
 const fx = fixturesIn(work);
 const out = (name) => join(work, 'out-' + name);
@@ -30,7 +31,7 @@ function one(r, kind) {
 function check(ok, msg) { if (!ok) throw new Error(msg); }
 
 const client = new Client({ name: 'kadben-e2e', version: '1' });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(ROOT, 'server.js')], env: { ...process.env }, stderr: 'inherit' }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(ROOT, 'server.js')], env: { ...process.env, KADBEN_DOCS: DOCS }, stderr: 'inherit' }));
 async function mcp(name, args) {
   const r = await client.callTool({ name, arguments: args }, undefined, { timeout: 600000 });
   const text = r.content[0].text;
@@ -139,7 +140,7 @@ const cases = [
     return 'text: dlrow ,olleH';
   }],
   ['network: only 127.0.0.1', async () => {
-    const b = new Browser(process.env.KADBEN_DOCS || join(ROOT, '../tool-site-converters/docs'));
+    const b = new Browser({ docsDir: DOCS });
     const page = await b.openPage(null);
     try {
       // CSP off, so only the network rules can block

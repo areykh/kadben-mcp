@@ -1,25 +1,32 @@
 #!/usr/bin/env node
 // kadben-mcp: an MCP server on stdio (newline-delimited JSON-RPC 2.0) that
-// runs kadben.com tools from a local copy of the site in headless Chrome.
+// runs kadben.com tools in headless Chrome: from https://kadben.com, or from a
+// local build of the site when KADBEN_DOCS names its docs/ folder.
 // Hand-written: three tools need initialize, ping, tools/list and tools/call
 // only, and the official SDK would add 17 runtime dependencies for that.
 import { createInterface } from 'node:readline';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { Browser } from './src/browser.js';
-import { loadCatalog, searchCatalog } from './src/catalog.js';
+import { loadCatalog, loadRemoteCatalog, searchCatalog } from './src/catalog.js';
 import { Runner, ToolError } from './src/runner.js';
 
-const DOCS = process.env.KADBEN_DOCS || join(homedir(), 'research/business-100/ideas/tool-site-converters/docs');
+const DOCS = process.env.KADBEN_DOCS;
+const ORIGIN = 'https://kadben.com';
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-const catalog = loadCatalog(DOCS);
-const browser = new Browser(DOCS);
-const runner = new Runner(browser, catalog);
+const browser = new Browser(DOCS ? { docsDir: DOCS } : { origin: ORIGIN });
+// The catalogue loads on first use, so a slow network never delays initialize.
+let runnerReady = null;
+function getRunner() {
+  if (!runnerReady) {
+    runnerReady = (async () => new Runner(browser, DOCS ? loadCatalog(DOCS) : await loadRemoteCatalog(ORIGIN)))();
+    runnerReady.catch(() => { runnerReady = null; });
+  }
+  return runnerReady;
+}
 
 const TOOLS = [
   {
     name: 'list_tools',
-    description: `List the ${catalog.size} kadben.com tools (file converters and compressors, PDF, image, audio/video, calculators, text and developer tools). They run locally; files never leave this machine. Returns id, name, short description, input kind, input/output formats.`,
+    description: `List the kadben.com tools (file converters and compressors, PDF, image, audio/video, calculators, text and developer tools). They run in a headless browser on this machine; files are not uploaded. Returns id, name, short description, input kind, input/output formats.`,
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Words that must all appear (id, name, description, formats). Empty: all tools.' } } },
   },
   {
@@ -46,10 +53,11 @@ const TOOLS = [
 ];
 
 async function callTool(name, args = {}) {
-  if (name === 'list_tools') return searchCatalog(catalog, args.query);
+  if (!['list_tools', 'describe_tool', 'run_tool'].includes(name)) throw new ToolError(`unknown tool: ${name}`);
+  const runner = await getRunner().catch((e) => { throw new ToolError('could not load the tool list: ' + e.message); });
+  if (name === 'list_tools') return searchCatalog(runner.catalog, args.query);
   if (name === 'describe_tool') return runner.describe(args.id);
-  if (name === 'run_tool') return runner.run(args);
-  throw new ToolError(`unknown tool: ${name}`);
+  return runner.run(args);
 }
 
 const send = (msg) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n');
@@ -59,7 +67,7 @@ async function handle(msg) {
   const { id, method, params = {} } = msg;
   if (method === 'initialize') {
     const protocolVersion = VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0];
-    return { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'kadben', version: '0.1.0' } };
+    return { protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'kadben', version: '0.2.0' } };
   }
   if (method === 'ping') return {};
   if (method === 'tools/list') return { tools: TOOLS };

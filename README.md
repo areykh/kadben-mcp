@@ -1,40 +1,56 @@
 # kadben-mcp
 
-A local stdio MCP server that runs the kadben.com tools (converters, compressors,
-PDF, image, audio/video, calculators, text and developer tools) from the built
-site on disk, in a headless Chrome. Files never leave the machine: the pages are
-served from 127.0.0.1 and the browser cannot reach any other host (dead proxy for
-all non-loopback traffic, DNS mapped to nothing, no WebRTC UDP).
+An MCP server (stdio) that lets an AI agent run the [kadben.com](https://kadben.com) tools: converters,
+compressors, PDF, image, audio/video, calculators, text and developer tools. It drives the real tool
+pages in a headless Chrome on your machine and saves their outputs to a folder.
+
+Needs Node >= 20 and Google Chrome or Chromium (`KADBEN_CHROME=/path/to/chrome` to override). No runtime
+dependencies, no npm account: npx installs it from GitHub.
+
+## Install
+Claude Code: `claude mcp add kadben -- npx -y github:areykh/kadben-mcp`
+
+Claude Desktop (`claude_desktop_config.json`) and Cursor (`~/.cursor/mcp.json`):
+
+    { "mcpServers": { "kadben": { "command": "npx", "args": ["-y", "github:areykh/kadben-mcp"] } } }
+
+VS Code (`.vscode/mcp.json`):
+
+    { "servers": { "kadben": { "type": "stdio", "command": "npx", "args": ["-y", "github:areykh/kadben-mcp"] } } }
+
+Codex (`~/.codex/config.toml`; the first npx run downloads, so allow a longer start):
+
+    [mcp_servers.kadben]
+    command = "npx"
+    args = ["-y", "github:areykh/kadben-mcp"]
+    startup_timeout_sec = 60
 
 ## Tools
-- `list_tools(query?)`: id, name, short description, input kind, in/out formats, maxMB.
-- `describe_tool(id)`: the page's form read from the DOM: fields (id, label, type,
-  options, default, min/max, visible), file inputs (accept, multiple), buttons.
-- `run_tool(id, files?, fields?, actions?, out_dir?, timeout_s?)`: sets fields in
-  order, gives `files` to the first file input (another file input: its id in
-  `fields` with a list of paths), clicks `actions` buttons (idle between them,
-  e.g. `["k-sample","vf-half"]`), presses a `...-go`
-  button once, waits until the page is done, saves its downloads to `out_dir`
-  (default `~/kadben-mcp-out/<timestamp>`). Returns result/status texts, errors
-  the page shows, saved files. Default timeout 120 s.
+- `list_tools(query?)`: id, name, short description, input/output formats, size limit.
+- `describe_tool(id)`: the page's form: fields (id, label, type, options, default), file inputs, buttons.
+- `run_tool(id, files?, fields?, actions?, out_dir?, timeout_s?)`: sets fields, gives files (absolute
+  paths), clicks buttons, waits until the page is done, saves its downloads to `out_dir` (default
+  `~/kadben-mcp-out/<timestamp>`). Returns the texts the page shows, errors, saved files. Timeout 120 s.
 
-Inputs are checked first: id in the list, files absolute/existing/readable and
-within the tool's `maxMB` (else `KADBEN_MAX_MB`, default 1024), field ids and
-select/radio values exist, button ids exist.
+## Privacy
+- Chrome opens pages from https://kadben.com and cannot reach any other host (all other traffic goes
+  to a dead proxy, other host names resolve to nothing, loopback included, no WebRTC UDP).
+- Your files go into the page's file input and are processed in that local browser. kadben.com pages
+  forbid scripts to make network requests (CSP `connect-src 'none'`), so file contents are not uploaded.
+- kadben.com still receives ordinary page requests, as in any browser visit; the server also fetches
+  https://kadben.com/tools.json for the tool list.
+- Offline or local build: `KADBEN_DOCS=/path/to/site/docs` serves a built copy of the site from
+  127.0.0.1, and Chrome may then reach 127.0.0.1 only.
 
-## Setup
-Node >= 20, Google Chrome (`KADBEN_CHROME` to override). No runtime deps: the JSON-RPC layer is hand-written; the official SDK
-(`@modelcontextprotocol/sdk` 1.32.3) is a dev dependency used by the tests.
-
-    export TMPDIR=~/.cache/kadben-tmp   # /tmp is small on this laptop
-    KADBEN_DOCS=/path/to/site/docs node server.js   # default ~/research/business-100/ideas/tool-site-converters/docs
-Tool list: `<docs>/../src/site.json` and `src/i18n/en/tools/*.json`.
+## Limits
+- Tested on Linux with Google Chrome; macOS and Windows are untested.
+- Tools without an English page are refused. Live-input tools (microphone, camera, GPS, keyboard,
+  screen) and the currency converter (needs a rates API) give no useful result. Some video tools need
+  AAC encoding, which headless Chrome may lack.
+- File size: each tool's own limit (`list_tools` shows it), else `KADBEN_MAX_MB` (default 1024).
 
 ## Tests
-- `node test/e2e.mjs`: MCP client over stdio; real files; outputs checked by
-  magic bytes, pdfinfo, ffprobe, JSON parse, QR read back; error cases; network block.
-- `node test/sweep.mjs [ids] > sweep.tsv`: every tool with its own sample input.
-Limits (sweep 22.12, 257 tools): tools without an English page are refused;
-live-input tools (mic, camera, GPS, keyboard, screen) and the currency converter
-(needs network) give no useful result; some video tools need AAC encoding, which
-this headless Chrome lacks.
+`npm install` (dev: the official MCP SDK client), then `node --test test/*.test.mjs` (live site,
+needs internet) and `node test/e2e.mjs` (local build; Chrome, pdfinfo, ffprobe).
+
+MIT licence, (c) 2026 Kadben.

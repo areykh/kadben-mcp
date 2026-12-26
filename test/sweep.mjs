@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const work = mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'kadben-sweep-'));
 const client = new Client({ name: 'kadben-sweep', version: '1' });
-await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(ROOT, 'server.js')], env: { ...process.env } }));
+await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(ROOT, 'server.js')], env: { KADBEN_DOCS: join(ROOT, '../tool-site-converters/docs'), ...process.env } }));
 const call = async (name, args) => {
   const r = await client.callTool({ name, arguments: args }, undefined, { timeout: 600000 });
   return { isError: !!r.isError, text: r.content[0].text };

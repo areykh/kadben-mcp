@@ -1,6 +1,6 @@
 // describe_tool and run_tool: open the tool's English page, read or drive
 // its form, wait until the page has finished, save what it offers.
-import { accessSync, constants, existsSync, mkdirSync, statSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join } from 'node:path';
 import { call, clickButton, clickSave, collectResult, describeForm, pageState, setFields, watchMutations } from './page-scripts.js';
@@ -40,7 +40,7 @@ export class Runner {
     const t = this.catalog.get(id);
     if (!t) throw new ToolError(`unknown tool id: ${JSON.stringify(id)} (list_tools shows the ids)`);
     // A few tools exist only in other languages; the runner opens English pages.
-    if (!existsSync(join(this.browser.docsDir, 'tools', id, 'index.html'))) throw new ToolError(`${id} has no English page in the site build`);
+    if (!t.en) throw new ToolError(`${id} has no English page`);
     return t;
   }
 

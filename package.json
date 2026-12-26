@@ -1,17 +1,29 @@
 {
   "name": "kadben-mcp",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
   "type": "module",
-  "description": "Local stdio MCP server that runs kadben.com tools in headless Chrome",
+  "description": "MCP server that runs the kadben.com browser tools (converters, PDF, image, audio/video, calculators) in headless Chrome on your machine",
+  "license": "MIT",
+  "author": "Kadben",
+  "homepage": "https://github.com/areykh/kadben-mcp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/areykh/kadben-mcp.git"
+  },
+  "mcpName": "io.github.areykh/kadben-mcp",
   "bin": {
     "kadben-mcp": "server.js"
   },
+  "files": [
+    "server.js",
+    "src/",
+    "server.json"
+  ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "test": "node test/e2e.mjs"
+    "test": "node --test test/*.test.mjs && node test/e2e.mjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.3"

@@ -1,5 +1,5 @@
-// One shared headless Chrome and one static server for the site's docs/,
-// started on first use and stopped on exit. Each tool call gets its own
+// One shared headless Chrome, started on first use and stopped on exit. Local
+// mode serves the site's docs/ from 127.0.0.1; remote mode opens the live site. Each tool call gets its own
 // browser context (own storage, own download folder), disposed afterwards.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -13,7 +13,7 @@ const MIME = {
   '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
   '.ttf': 'font/ttf', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
 };
-const CHROME = process.env.KADBEN_CHROME || ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find(existsSync);
+const CHROME = process.env.KADBEN_CHROME || ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
 
 function startServer(docsDir) {
   const root = resolve(docsDir);
@@ -33,15 +33,18 @@ function startServer(docsDir) {
 }
 
 class Chrome {
-  constructor(work) {
+  // allowedHost: the only host the pages may reach (127.0.0.1 or kadben.com).
+  constructor(work, allowedHost) {
     if (!CHROME) throw new Error('Chrome not found (set KADBEN_CHROME)');
-    // All traffic except loopback goes to a dead proxy port, so the pages
-    // cannot reach any host but our 127.0.0.1 server (IP literals and
-    // workers included); WebRTC may not use UDP outside the proxy.
+    // All traffic except allowedHost goes to a dead proxy port and every other
+    // name resolves to nothing, so the pages cannot reach any other host (IP
+    // literals and workers included); <-loopback> removes Chrome's implicit
+    // proxy bypass for localhost; WebRTC may not use UDP outside the proxy.
+    const bypass = allowedHost === '127.0.0.1' ? '127.0.0.1' : `${allowedHost};<-loopback>`;
     this.proc = spawn(CHROME, ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${join(work, 'profile')}`,
       '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-extensions', '--disable-background-networking',
-      '--disable-sync', '--disable-component-update', '--mute-audio', '--proxy-server=http://127.0.0.1:9', '--proxy-bypass-list=127.0.0.1',
-      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', 'about:blank'],
+      '--disable-sync', '--disable-component-update', '--mute-audio', '--proxy-server=http://127.0.0.1:9', `--proxy-bypass-list=${bypass}`,
+      `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${allowedHost}`, '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', 'about:blank'],
     // Chrome's own temporary folders go into the work folder, removed on close.
     { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], detached: true, env: { ...process.env, TMPDIR: join(work, 'tmp') } });
     this.nextId = 1;
@@ -85,8 +88,10 @@ class Chrome {
 }
 
 export class Browser {
-  constructor(docsDir) {
+  // site: { docsDir } (local) or { origin } (remote, e.g. https://kadben.com).
+  constructor({ docsDir, origin }) {
     this.docsDir = docsDir;
+    this.remoteOrigin = origin;
     this.started = null;
   }
 
@@ -96,9 +101,13 @@ export class Browser {
         this.close();
         this.work = mkdtempSync(join(process.env.TMPDIR || tmpdir(), 'kadben-mcp-'));
         mkdirSync(join(this.work, 'tmp'));
-        this.server = await startServer(this.docsDir);
-        this.origin = `http://127.0.0.1:${this.server.address().port}`;
-        this.chrome = new Chrome(this.work);
+        if (this.remoteOrigin) {
+          this.origin = this.remoteOrigin;
+        } else {
+          this.server = await startServer(this.docsDir);
+          this.origin = `http://127.0.0.1:${this.server.address().port}`;
+        }
+        this.chrome = new Chrome(this.work, new URL(this.origin).hostname);
         await this.chrome.send('Browser.getVersion');
       })();
       this.started.catch(() => { this.started = null; });
